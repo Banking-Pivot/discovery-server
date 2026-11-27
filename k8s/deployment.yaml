@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: discovery-server
+  labels:
+    app: discovery-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: discovery-server
+  template:
+    metadata:
+      labels:
+        app: discovery-server
+    spec:
+      # Kubernetes would add one variable per Service of the namespace (API_GATEWAY_PORT=tcp://...);
+      # the services are found by name, so those variables are left out.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: discovery-server
+          # Built with: ./mvnw clean verify && docker build -t discovery-server:0.0.1-SNAPSHOT .
+          image: discovery-server:0.0.1-SNAPSHOT
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8761
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "dev"
+            - name: EUREKA_HOSTNAME
+              value: "discovery-server"
+          # The service is up when it listens: a slow start gets five minutes before the pod is
+          # restarted, and traffic only arrives while the port answers.
+          startupProbe:
+            tcpSocket:
+              port: 8761
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket:
+              port: 8761
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 300Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
